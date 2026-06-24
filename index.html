@@ -1,0 +1,596 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>定时闹钟</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+        }
+        
+        .container {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 30px;
+            text-align: center;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            max-width: 450px;
+            width: 100%;
+        }
+        
+        h1 {
+            font-size: 1.8rem;
+            margin-bottom: 5px;
+        }
+        
+        .subtitle {
+            font-size: 0.85rem;
+            opacity: 0.8;
+            margin-bottom: 25px;
+        }
+        
+        .timer-display {
+            font-size: 3.5rem;
+            font-weight: 300;
+            font-family: 'SF Mono', monospace;
+            margin: 15px 0;
+            letter-spacing: 2px;
+        }
+        
+        .timer-display.warning {
+            color: #ffd93d;
+        }
+        
+        .timer-display.alert {
+            color: #ff6b6b;
+            animation: pulse 0.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+        
+        button {
+            padding: 12px 20px;
+            font-size: 0.95rem;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+        
+        .timer-btn {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+        
+        .timer-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+        }
+        
+        .timer-btn.active {
+            background: #ff6b6b;
+            box-shadow: 0 4px 15px rgba(255, 107, 107, 0.4);
+        }
+        
+        .control-btn {
+            background: white;
+            color: #667eea;
+            min-width: 110px;
+        }
+        
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        .control-btn.cancel {
+            background: #ff6b6b;
+            color: white;
+        }
+        
+        .control-btn.add-time {
+            background: #4ecdc4;
+            color: white;
+        }
+        
+        .control-btn.add-time:hover {
+            background: #3dbdb5;
+        }
+        
+        .status {
+            font-size: 0.85rem;
+            opacity: 0.9;
+            margin-top: 12px;
+            min-height: 24px;
+        }
+        
+        .secondary-alert {
+            background: rgba(255, 217, 61, 0.3);
+            padding: 8px 16px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            display: none;
+            font-weight: 500;
+        }
+        
+        .secondary-alert.show {
+            display: block;
+            animation: slideIn 0.3s ease;
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .notification-banner {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            color: #333;
+            padding: 20px 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            display: none;
+            animation: popIn 0.5s ease;
+        }
+        
+        .notification-banner.show {
+            display: block;
+        }
+        
+        .notification-banner h2 {
+            color: #ff6b6b;
+            margin-bottom: 5px;
+        }
+        
+        @keyframes popIn {
+            from { opacity: 0; transform: translateX(-50%) scale(0.8); }
+            to { opacity: 1; transform: translateX(-50%) scale(1); }
+        }
+        
+        .progress-ring {
+            position: relative;
+            width: 220px;
+            height: 220px;
+            margin: 0 auto 15px;
+        }
+        
+        .progress-ring svg {
+            transform: rotate(-90deg);
+        }
+        
+        .progress-ring circle {
+            fill: none;
+            stroke-width: 8;
+        }
+        
+        .progress-ring .bg {
+            stroke: rgba(255, 255, 255, 0.2);
+        }
+        
+        .progress-ring .progress {
+            stroke: white;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 1s linear;
+        }
+        
+        .progress-ring.warning .progress { stroke: #ffd93d; }
+        .progress-ring.alert .progress { stroke: #ff6b6b; }
+        
+        .progress-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2.8rem;
+            font-weight: 300;
+        }
+        
+        .custom-input {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 15px;
+            display: none;
+        }
+        
+        .custom-input.show {
+            display: block;
+        }
+        
+        .custom-input h3 {
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+            opacity: 0.9;
+        }
+        
+        .input-row {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        
+        .input-group {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .input-group input {
+            width: 70px;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+            font-size: 1.1rem;
+            text-align: center;
+        }
+        
+        .input-group input:focus {
+            outline: 2px solid #ffd93d;
+        }
+        
+        .input-group label {
+            font-size: 0.85rem;
+        }
+        
+        .custom-btns {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-top: 12px;
+        }
+        
+        .custom-btns button {
+            padding: 8px 16px;
+            font-size: 0.85rem;
+        }
+        
+        .active-presets {
+            margin-bottom: 15px;
+            font-size: 0.85rem;
+            opacity: 0.8;
+            display: none;
+        }
+        
+        .active-presets.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="notification-banner" id="notification">
+        <h2>⏰ 时间到！</h2>
+        <p id="notificationText"></p>
+    </div>
+    
+    <div class="container">
+        <h1>⏱️ 定时闹钟</h1>
+        <p class="subtitle">设置提醒，高效工作</p>
+        
+        <div class="secondary-alert" id="secondaryAlert">
+            ⚠️ 还剩 1 分钟！
+        </div>
+        
+        <div class="progress-ring" id="progressRing">
+            <svg width="220" height="220">
+                <circle class="bg" cx="110" cy="110" r="95"></circle>
+                <circle class="progress" id="progressCircle" cx="110" cy="110" r="95" 
+                    stroke-dasharray="597.01" stroke-dashoffset="0"></circle>
+            </svg>
+            <div class="progress-text" id="timeDisplay">00:00</div>
+        </div>
+        
+        <div class="buttons">
+            <button class="timer-btn" data-minutes="5">5 分钟</button>
+            <button class="timer-btn" data-minutes="10">10 分钟</button>
+            <button class="timer-btn" data-minutes="30">30 分钟</button>
+            <button class="timer-btn" id="customBtn">自定义</button>
+        </div>
+        
+        <div class="custom-input" id="customInput">
+            <h3>设置自定义时间</h3>
+            <div class="input-row">
+                <div class="input-group">
+                    <input type="number" id="customMinutes" min="0" max="999" value="10" placeholder="分">
+                    <label>分</label>
+                </div>
+                <div class="input-group">
+                    <input type="number" id="customSeconds" min="0" max="59" value="0" placeholder="秒">
+                    <label>秒</label>
+                </div>
+            </div>
+            <div class="custom-btns">
+                <button class="control-btn" id="confirmCustom">确定</button>
+                <button class="control-btn cancel" id="cancelCustom">取消</button>
+            </div>
+        </div>
+        
+        <div class="buttons">
+            <button class="control-btn" id="startBtn">开始</button>
+            <button class="control-btn add-time" id="addTimeBtn" style="display: none;">+1 分钟</button>
+            <button class="control-btn cancel" id="cancelBtn" style="display: none;">取消</button>
+        </div>
+        
+        <p class="status" id="status"></p>
+    </div>
+
+    <script>
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioContext;
+        
+        function playAlarm() {
+            if (!audioContext) audioContext = new AudioContext();
+            
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.frequency.value = 800;
+            oscillator.type = 'sine';
+            gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+            oscillator.start();
+            
+            let beepCount = 0;
+            const beepInterval = setInterval(() => {
+                beepCount++;
+                if (beepCount > 6) {
+                    clearInterval(beepInterval);
+                    oscillator.stop();
+                    return;
+                }
+                if (beepCount % 2 === 1) {
+                    oscillator.frequency.value = 800;
+                    gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                } else {
+                    oscillator.frequency.value = 600;
+                    gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+                }
+            }, 200);
+        }
+        
+        function showNotification(title, body) {
+            playAlarm();
+            
+            const banner = document.getElementById('notification');
+            document.getElementById('notificationText').textContent = body;
+            banner.classList.add('show');
+            
+            setTimeout(() => banner.classList.remove('show'), 5000);
+            
+            if (Notification.permission === 'granted') {
+                new Notification(title, { body, icon: '⏰' });
+            } else if (Notification.permission !== 'denied') {
+                Notification.requestPermission().then(permission => {
+                    if (permission === 'granted') new Notification(title, { body, icon: '⏰' });
+                });
+            }
+        }
+        
+        let timerInterval;
+        let totalSeconds = 0;
+        let remainingSeconds = 0;
+        let selectedMinutes = 0;
+        let secondaryAlertShown = false;
+        let isCustomMode = false;
+        
+        const timeDisplay = document.getElementById('timeDisplay');
+        const progressRing = document.getElementById('progressRing');
+        const progressCircle = document.getElementById('progressCircle');
+        const progressText = document.querySelector('.progress-text');
+        const startBtn = document.getElementById('startBtn');
+        const cancelBtn = document.getElementById('cancelBtn');
+        const addTimeBtn = document.getElementById('addTimeBtn');
+        const status = document.getElementById('status');
+        const secondaryAlert = document.getElementById('secondaryAlert');
+        const timerBtns = document.querySelectorAll('.timer-btn:not(#customBtn)');
+        const customBtn = document.getElementById('customBtn');
+        const customInput = document.getElementById('customInput');
+        const customMinutes = document.getElementById('customMinutes');
+        const customSeconds = document.getElementById('customSeconds');
+        const confirmCustom = document.getElementById('confirmCustom');
+        const cancelCustom = document.getElementById('cancelCustom');
+        
+        const circumference = 2 * Math.PI * 95;
+        
+        function formatTime(seconds) {
+            const mins = Math.floor(Math.max(0, seconds) / 60);
+            const secs = Math.max(0, seconds) % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+        
+        function updateDisplay() {
+            const displaySecs = Math.max(0, remainingSeconds);
+            timeDisplay.textContent = formatTime(displaySecs);
+            progressText.textContent = formatTime(displaySecs);
+            
+            const progress = totalSeconds > 0 ? Math.max(0, remainingSeconds / totalSeconds) : 0;
+            const offset = circumference * (1 - progress);
+            progressCircle.style.strokeDashoffset = offset;
+            
+            progressRing.classList.remove('warning', 'alert');
+            timeDisplay.classList.remove('warning', 'alert');
+            
+            if (displaySecs <= 60 && displaySecs > 0) {
+                progressRing.classList.add('alert');
+                timeDisplay.classList.add('alert');
+            } else if (displaySecs <= 120 && displaySecs > 0) {
+                progressRing.classList.add('warning');
+                timeDisplay.classList.add('warning');
+            }
+        }
+        
+        function selectTimer(minutes, isCustom = false) {
+            selectedMinutes = minutes;
+            totalSeconds = minutes * 60;
+            remainingSeconds = totalSeconds;
+            secondaryAlertShown = false;
+            isCustomMode = isCustom;
+            
+            timerBtns.forEach(btn => {
+                btn.classList.toggle('active', parseInt(btn.dataset.minutes) === minutes && !isCustom);
+            });
+            customBtn.classList.toggle('active', isCustom);
+            
+            updateDisplay();
+            
+            if (isCustom) {
+                const mins = Math.floor(minutes);
+                const secs = Math.round((minutes - mins) * 60);
+                status.textContent = `自定义时间 ${mins} 分 ${secs} 秒`;
+            } else {
+                status.textContent = `已选择 ${minutes} 分钟定时`;
+            }
+        }
+        
+        function startTimer() {
+            if (remainingSeconds <= 0) {
+                status.textContent = '请先选择定时时长';
+                return;
+            }
+            
+            secondaryAlertShown = false;
+            secondaryAlert.classList.remove('show');
+            startBtn.style.display = 'none';
+            cancelBtn.style.display = 'inline-block';
+            addTimeBtn.style.display = 'inline-block';
+            customInput.classList.remove('show');
+            
+            timerBtns.forEach(btn => btn.disabled = true);
+            customBtn.disabled = true;
+            
+            status.textContent = '计时中...';
+            
+            timerInterval = setInterval(() => {
+                remainingSeconds--;
+                updateDisplay();
+                
+                if (remainingSeconds === 60 && !secondaryAlertShown) {
+                    secondaryAlertShown = true;
+                    secondaryAlert.classList.add('show');
+                    status.textContent = '⚠️ 还剩 1 分钟！';
+                }
+                
+                if (remainingSeconds <= 0) {
+                    clearInterval(timerInterval);
+                    const mins = Math.floor(totalSeconds / 60);
+                    showNotification('⏰ 时间到！', `定时 ${mins} 分钟已结束！`);
+                    resetTimer();
+                }
+            }, 1000);
+        }
+        
+        function addOneMinute() {
+            remainingSeconds += 60;
+            totalSeconds += 60;
+            updateDisplay();
+            status.textContent = '+1 分钟 ✓';
+            
+            if (remainingSeconds > 60) {
+                secondaryAlertShown = false;
+                secondaryAlert.classList.remove('show');
+            }
+        }
+        
+        function resetTimer() {
+            clearInterval(timerInterval);
+            remainingSeconds = 0;
+            totalSeconds = 0;
+            selectedMinutes = 0;
+            secondaryAlertShown = false;
+            isCustomMode = false;
+            secondaryAlert.classList.remove('show');
+            
+            timerBtns.forEach(btn => {
+                btn.classList.remove('active');
+                btn.disabled = false;
+            });
+            customBtn.classList.remove('active');
+            customBtn.disabled = false;
+            
+            startBtn.style.display = 'inline-block';
+            cancelBtn.style.display = 'none';
+            addTimeBtn.style.display = 'none';
+            
+            timeDisplay.textContent = '00:00';
+            progressText.textContent = '00:00';
+            progressCircle.style.strokeDashoffset = 0;
+            progressRing.classList.remove('warning', 'alert');
+            timeDisplay.classList.remove('warning', 'alert');
+            
+            status.textContent = '已就绪';
+        }
+        
+        timerBtns.forEach(btn => {
+            btn.addEventListener('click', () => selectTimer(parseInt(btn.dataset.minutes), false));
+        });
+        
+        customBtn.addEventListener('click', () => {
+            customInput.classList.toggle('show');
+        });
+        
+        confirmCustom.addEventListener('click', () => {
+            const mins = parseInt(customMinutes.value) || 0;
+            const secs = parseInt(customSeconds.value) || 0;
+            const totalMins = mins + secs / 60;
+            
+            if (totalMins <= 0) {
+                status.textContent = '请输入有效时间';
+                return;
+            }
+            
+            selectTimer(totalMins, true);
+            customInput.classList.remove('show');
+        });
+        
+        cancelCustom.addEventListener('click', () => {
+            customInput.classList.remove('show');
+        });
+        
+        startBtn.addEventListener('click', startTimer);
+        addTimeBtn.addEventListener('click', addOneMinute);
+        cancelBtn.addEventListener('click', resetTimer);
+        
+        updateDisplay();
+        status.textContent = '已就绪';
+    </script>
+</body>
+</html>
